@@ -1,0 +1,1426 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Basket Observer — Mon équipe d'observateurs</title>
+<style>
+/* ============================================================
+   SECTION 1 : VARIABLES DE THÈME ET RESET
+   La couleur d'équipe est injectée via --eq et --eq-fonce.
+   ============================================================ */
+:root{
+  --eq: #e67e22;
+  --eq-fonce: #b35a10;
+  --terrain: #c8763b;
+  --terrain-clair: #d98d50;
+  --encre: #2b1d12;
+  --blanc: #ffffff;
+  --rouge: #e74c3c;
+  --bleu: #3498db;
+  --gris: #7f8c8d;
+  --rayon: 16px;
+}
+*{ box-sizing: border-box; margin: 0; padding: 0; }
+html{ font-size: 18px; }
+body{
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color: var(--encre);
+  min-height: 100vh;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.06) 0 2px, transparent 2px 90px),
+    repeating-linear-gradient(0deg, rgba(0,0,0,.05) 0 2px, transparent 2px 60px),
+    radial-gradient(circle at 50% 0%, var(--terrain-clair), var(--terrain) 70%);
+  background-attachment: fixed;
+  line-height: 1.45;
+}
+button{ font-family: inherit; cursor: pointer; }
+h1, h2, h3{ line-height: 1.2; }
+
+/* ============================================================
+   SECTION 2 : PAGES (affichage / masquage sans rechargement)
+   ============================================================ */
+.page{ display: none; max-width: 1000px; margin: 0 auto; padding: 16px; }
+.page.active{ display: block; animation: apparition .5s ease both; }
+@keyframes apparition{ from{ opacity: 0; transform: translateY(16px);} to{ opacity: 1; transform: none;} }
+
+.carte{
+  background: rgba(255,255,255,.96);
+  border-radius: var(--rayon);
+  box-shadow: 0 8px 24px rgba(0,0,0,.25);
+  padding: 24px;
+  margin-bottom: 20px;
+}
+
+/* ============================================================
+   SECTION 3 : PAGE 1 — CRÉATION DE L'ÉQUIPE
+   ============================================================ */
+.titre-accueil{ text-align: center; padding-top: 8px; }
+.titre-accueil h1{
+  font-size: clamp(1.8rem, 6vw, 3rem);
+  color: var(--blanc);
+  text-shadow: 0 3px 6px rgba(0,0,0,.4);
+  margin-bottom: 8px;
+}
+.titre-accueil p{ color: var(--blanc); font-weight: 600; text-shadow: 0 2px 4px rgba(0,0,0,.4); }
+
+/* Ballon qui rebondit au-dessus du titre */
+.ballon-rebond{
+  width: 72px; height: 72px; margin: 0 auto 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, #ff9f43, #e67e22 60%, #b35a10);
+  position: relative;
+  animation: rebond 1.4s cubic-bezier(.28,2.2,.6,.9) infinite alternate;
+}
+.ballon-rebond::before, .ballon-rebond::after{
+  content:""; position: absolute; inset: 0; border-radius: 50%;
+  border: 3px solid rgba(60,30,5,.55);
+}
+.ballon-rebond::before{ clip-path: inset(0 0 46% 0); transform: rotate(8deg); }
+.ballon-rebond::after{ clip-path: inset(52% 0 0 0); transform: rotate(8deg); }
+.ballon-rebond span{
+  position:absolute; inset:0; display:block; border-radius:50%;
+  border: 3px solid rgba(60,30,5,.55);
+  clip-path: inset(0 44% 0 44%);
+}
+@keyframes rebond{
+  from{ transform: translateY(0) scale(1,1); }
+  60%{ transform: translateY(-46px) scale(.96,1.05); }
+  to{ transform: translateY(-46px) scale(1,1); }
+}
+
+.champ-label{ display:block; font-weight: 700; margin: 14px 0 6px; }
+input[type="text"]{
+  width: 100%; min-height: 56px; font-size: 1.05rem; padding: 10px 14px;
+  border: 3px solid #d5c8b8; border-radius: 12px; background: var(--blanc);
+}
+input[type="text"]:focus{ outline: none; border-color: var(--eq); }
+
+/* Pastilles de couleur : 12 grandes pastilles rondes */
+.pastilles{ display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; }
+.pastille{
+  width: 58px; height: 58px; border-radius: 50%;
+  border: 4px solid rgba(0,0,0,.15);
+  position: relative; transition: transform .15s, border-color .15s;
+}
+.pastille:hover{ transform: scale(1.12); }
+.pastille:active{ transform: scale(.95); }
+.pastille svg{ position: absolute; inset: 0; margin: auto; width: 34px; height: 34px; display: none; }
+.pastille.selectionnee{
+  border: 5px solid var(--encre);
+  box-shadow: 0 0 0 4px var(--blanc), 0 0 0 8px var(--eq);
+  animation: pop-select .35s ease;
+}
+.pastille.selectionnee svg{ display: block; animation: pop-coche .3s ease .05s both; }
+@keyframes pop-select{ 0%{ transform: scale(.8);} 60%{ transform: scale(1.2);} 100%{ transform: scale(1);} }
+@keyframes pop-coche{ from{ transform: scale(0);} to{ transform: scale(1);} }
+
+/* Champs prénoms en grille responsive */
+.grille-prenoms{ display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+
+/* Gros bouton principal */
+.gros-bouton{
+  display: block; width: 100%; min-height: 68px; margin-top: 22px;
+  font-size: 1.3rem; font-weight: 800; letter-spacing: .5px;
+  color: var(--blanc); background: linear-gradient(180deg, var(--eq), var(--eq-fonce));
+  border: none; border-radius: var(--rayon);
+  box-shadow: 0 6px 0 var(--eq-fonce), 0 10px 18px rgba(0,0,0,.3);
+  transition: transform .1s, box-shadow .1s, filter .15s;
+}
+.gros-bouton:hover{ filter: brightness(1.08); }
+.gros-bouton:active{ transform: translateY(5px); box-shadow: 0 1px 0 var(--eq-fonce); }
+
+/* Message d'erreur bienveillant */
+.message-alerte{
+  display: none; margin-top: 16px; padding: 14px 16px;
+  background: #fdecea; border: 3px solid var(--rouge); border-radius: 12px;
+  font-weight: 700; color: #a93226; animation: secousse .4s ease;
+}
+.message-alerte.visible{ display: block; }
+@keyframes secousse{ 0%,100%{transform:none} 20%{transform:translateX(-8px)} 40%{transform:translateX(8px)} 60%{transform:translateX(-5px)} 80%{transform:translateX(5px)} }
+
+/* Bulle Coach présente sur toutes les pages */
+.coach{
+  display: flex; align-items: flex-start; gap: 12px;
+  background: #fff8e1; border: 3px solid #f0b429; border-radius: var(--rayon);
+  padding: 14px 16px; margin: 18px 0;
+}
+.coach .tete{
+  flex: 0 0 auto; width: 56px; height: 56px; border-radius: 50%;
+  background: linear-gradient(180deg, #f5c26b, #d69a3c);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.8rem; border: 3px solid #a86f14;
+  animation: pulsation 2.6s ease-in-out infinite;
+}
+@keyframes pulsation{ 0%,100%{ transform: scale(1);} 50%{ transform: scale(1.08);} }
+.coach .parole{ font-size: 1.02rem; font-weight: 600; }
+.coach .parole b{ color: #a86f14; }
+
+/* Aide « ? » */
+.aide-bloc{ margin-top: 12px; }
+.bouton-aide{
+  min-height: 44px; min-width: 44px; font-weight: 800; font-size: 1.05rem;
+  border-radius: 50%; border: 3px solid var(--bleu); background: var(--blanc); color: var(--bleu);
+}
+.bouton-aide:hover{ background: var(--bleu); color: var(--blanc); }
+.texte-aide{
+  display: none; margin-top: 10px; padding: 12px 14px;
+  background: #eaf4fd; border: 2px dashed var(--bleu); border-radius: 12px; font-weight: 600;
+}
+.texte-aide.visible{ display: block; animation: apparition .3s ease both; }
+
+/* ============================================================
+   SECTION 4 : TRANSITION MAILLOTS À LA VALIDATION
+   ============================================================ */
+#transition{
+  display: none; position: fixed; inset: 0; z-index: 50;
+  background: rgba(30,15,5,.9);
+  align-items: center; justify-content: center; flex-direction: column; gap: 24px;
+}
+#transition.visible{ display: flex; }
+.maillots-envol{ display: flex; gap: 18px; }
+.maillot-anim{
+  width: 74px; height: 86px; border-radius: 10px 10px 22px 22px;
+  background: var(--eq); border: 3px solid var(--blanc);
+  position: relative; animation: envol .9s ease both;
+}
+.maillot-anim::before{ content:""; position:absolute; top:-3px; left:50%; transform:translateX(-50%); width:26px; height:16px; background: rgba(255,255,255,.35); border-radius: 0 0 14px 14px; }
+.maillot-anim:nth-child(2){ animation-delay: .1s; }
+.maillot-anim:nth-child(3){ animation-delay: .2s; }
+.maillot-anim:nth-child(4){ animation-delay: .3s; }
+.maillot-anim:nth-child(5){ animation-delay: .4s; }
+@keyframes envol{ from{ opacity:0; transform: translateY(70px) scale(.6);} to{ opacity:1; transform:none;} }
+#transition p{ color: var(--blanc); font-size: 1.3rem; font-weight: 800; }
+
+/* ============================================================
+   SECTION 5 : BANDEAU ÉQUIPE (pages 2 et 3)
+   ============================================================ */
+.bandeau{
+  display: flex; flex-wrap: wrap; align-items: center; gap: 14px;
+  background: var(--blanc); border-radius: var(--rayon);
+  border-top: 10px solid var(--eq);
+  box-shadow: 0 8px 24px rgba(0,0,0,.25);
+  padding: 14px 18px; margin-bottom: 18px;
+}
+.bandeau .logo-equipe{
+  width: 54px; height: 54px; border-radius: 50%; flex: 0 0 auto;
+  background: radial-gradient(circle at 32% 30%, #ff9f43, #e67e22 60%, #b35a10);
+  border: 3px solid var(--eq-fonce);
+}
+.bandeau h2{ font-size: 1.35rem; }
+.bandeau .sous-titre{ font-weight: 600; color: var(--gris); font-size: .95rem; }
+.maillots-joueurs{ display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto; }
+.maillot{
+  min-width: 58px; text-align: center; padding: 8px 10px 6px;
+  background: var(--eq); color: var(--blanc); font-weight: 800; font-size: .95rem;
+  border-radius: 8px 8px 16px 16px; border: 2px solid rgba(0,0,0,.2);
+  position: relative;
+}
+.maillot::before{ content:""; position:absolute; top:0; left:50%; transform:translateX(-50%); width:20px; height:10px; background: rgba(255,255,255,.4); border-radius:0 0 10px 10px; }
+
+/* ============================================================
+   SECTION 6 : PAGE 2 — CHOIX DE L'OBSERVATION
+   ============================================================ */
+.grille-boutons{ display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.bouton-choix{
+  min-height: 110px; font-size: 1.25rem; font-weight: 800;
+  border-radius: var(--rayon); border: 4px solid rgba(0,0,0,.15);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  color: var(--blanc); text-shadow: 0 2px 3px rgba(0,0,0,.35);
+  transition: transform .12s, filter .15s;
+}
+.bouton-choix .icone{ font-size: 2.4rem; }
+.bouton-choix small{ font-size: .95rem; font-weight: 600; }
+.bouton-choix:hover{ transform: translateY(-4px) scale(1.02); filter: brightness(1.1); }
+.bouton-choix:active{ transform: scale(.96); }
+.bouton-choix.tirs{ background: linear-gradient(180deg,#ff9f43,#e67e22); }
+.bouton-choix.rebonds{ background: linear-gradient(180deg,#5dade2,#2e86c1); }
+.bouton-choix.pertes{ background: linear-gradient(180deg,#ec7063,#c0392b); }
+.bouton-choix.actif{ outline: 6px solid var(--encre); outline-offset: 3px; }
+
+.sous-titre-section{ font-size: 1.2rem; margin: 22px 0 12px; display: flex; align-items: center; gap: 10px; }
+.sous-titre-section::after{ content:""; flex:1; height: 3px; background: rgba(0,0,0,.15); border-radius: 2px; }
+
+.bouton-joueur{
+  min-height: 60px; padding: 8px 22px; font-size: 1.1rem; font-weight: 800;
+  border-radius: 999px; border: 3px solid var(--blanc);
+  background: rgba(255,255,255,.92); color: var(--encre);
+  transition: transform .12s, background .15s;
+}
+.bouton-joueur:hover{ transform: scale(1.06); }
+.bouton-joueur.selectionne{ background: var(--eq); color: var(--blanc); border-color: var(--encre); box-shadow: 0 0 0 4px rgba(255,255,255,.6); }
+
+.bouton-action{
+  min-height: 88px; width: 100%; font-size: 1.25rem; font-weight: 800;
+  border-radius: var(--rayon); border: 4px solid rgba(0,0,0,.2);
+  color: var(--blanc); text-shadow: 0 1px 3px rgba(0,0,0,.3);
+  transition: transform .1s, filter .15s;
+}
+.bouton-action:hover{ filter: brightness(1.1); }
+.bouton-action:active{ transform: scale(.95); }
+.bouton-action.ok{ background: linear-gradient(180deg,#58d68d,#28b463); }
+.bouton-action.ko{ background: linear-gradient(180deg,#ec7063,#c0392b); }
+.bouton-action.neutre{ background: linear-gradient(180deg,#85929e,#5d6d7e); }
+.bouton-action.clic{ animation: clic-action .35s ease; }
+@keyframes clic-action{ 0%{ transform: scale(1);} 40%{ transform: scale(.9);} 70%{ transform: scale(1.06);} 100%{ transform: scale(1);} }
+
+/* Toggle du type de tir (lancer franc / 2 pts / 3 pts) */
+.groupe-type{ display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.bouton-type{
+  flex: 1; min-height: 56px; font-weight: 800; font-size: 1.05rem;
+  border-radius: 12px; border: 3px solid var(--blanc);
+  background: rgba(255,255,255,.92);
+}
+.bouton-type.selectionne{ background: var(--encre); color: var(--blanc); border-color: var(--eq); }
+
+/* Compteurs live */
+.compteurs{ display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+.compteur{
+  flex: 1; min-width: 130px; text-align: center;
+  background: rgba(255,255,255,.94); border-radius: 12px; padding: 12px;
+  border: 3px solid var(--eq);
+}
+.compteur .valeur{ font-size: 2rem; font-weight: 900; color: var(--eq-fonce); }
+.compteur .etiquette{ font-weight: 700; font-size: .95rem; color: var(--gris); }
+.compteur .valeur.grand{ display: inline-block; animation: grandir .3s ease; }
+@keyframes grandir{ 0%{ transform: scale(1);} 50%{ transform: scale(1.5);} 100%{ transform: scale(1);} }
+
+.bande-outils{ display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+.bouton-secondaire{
+  flex: 1; min-width: 200px; min-height: 60px; font-weight: 800; font-size: 1.05rem;
+  border-radius: 12px; border: 3px solid var(--encre);
+  background: var(--blanc); transition: transform .1s, background .15s;
+}
+.bouton-secondaire:hover{ background: #f0e9df; transform: translateY(-2px); }
+.bouton-secondaire:active{ transform: scale(.97); }
+
+/* Toast d'encouragement (ex. série de 3 paniers) */
+#toast{
+  position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(140%);
+  background: var(--encre); color: var(--blanc); font-weight: 800; font-size: 1.15rem;
+  padding: 14px 26px; border-radius: 999px; border: 3px solid var(--eq);
+  z-index: 60; transition: transform .35s cubic-bezier(.2,1.4,.4,1);
+  max-width: 92vw; text-align: center;
+}
+#toast.visible{ transform: translateX(-50%) translateY(0); }
+
+/* ============================================================
+   SECTION 7 : PAGE 3 — STATISTIQUES ET DIAGRAMMES
+   ============================================================ */
+.onglets{ display: flex; gap: 10px; margin-bottom: 18px; }
+.onglet{
+  flex: 1; min-height: 60px; font-size: 1.15rem; font-weight: 800;
+  border-radius: 12px; border: 3px solid var(--blanc); background: rgba(255,255,255,.9);
+}
+.onglet.actif{ background: var(--eq); color: var(--blanc); border-color: var(--encre); }
+
+.duo-graphiques{ display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+.graphe-carte{ background: var(--blanc); border-radius: var(--rayon); padding: 16px; box-shadow: 0 6px 16px rgba(0,0,0,.2); }
+.graphe-carte h3{ text-align: center; margin-bottom: 10px; font-size: 1.1rem; }
+.graphe-carte svg{ width: 100%; height: auto; display: block; }
+
+/* Animations des diagrammes SVG */
+.barre-anim{ transform-box: fill-box; transform-origin: bottom; animation: croissance .8s cubic-bezier(.2,1,.4,1) both; }
+@keyframes croissance{ from{ transform: scaleY(0);} to{ transform: scaleY(1);} }
+.anneau-valeur{ transition: stroke-dashoffset 1.2s cubic-bezier(.2,1,.4,1); }
+.legende{ display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 8px; font-weight: 700; font-size: .95rem; }
+.legende .pastille-legende{ display: inline-block; width: 16px; height: 16px; border-radius: 4px; vertical-align: -3px; margin-right: 5px; }
+
+/* Médaille MVP */
+.mvp{
+  display: flex; align-items: center; gap: 16px;
+  background: linear-gradient(135deg, #fff3c4, #ffe082);
+  border: 4px solid #e0a800; border-radius: var(--rayon);
+  padding: 18px; margin-bottom: 18px;
+}
+.mvp .medaille{ font-size: 3.2rem; animation: chute-medaille 1s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes chute-medaille{ from{ transform: translateY(-80px) rotate(-360deg) scale(.4); opacity: 0;} to{ transform: none; opacity: 1;} }
+.mvp .nom-mvp{ font-size: 1.4rem; font-weight: 900; }
+
+/* Tableau récapitulatif */
+.tableau-scroll{ overflow-x: auto; }
+table{ width: 100%; border-collapse: collapse; background: var(--blanc); }
+th, td{ padding: 12px 10px; text-align: center; border-bottom: 2px solid #eee1d1; font-size: 1rem; }
+th{ background: var(--eq); color: var(--blanc); font-weight: 800; }
+tr:nth-child(even) td{ background: #faf6f0; }
+td.joueur-nom{ font-weight: 800; text-align: left; }
+tfoot td{ font-weight: 900; background: #f0e9df; }
+
+.message-coach-stats{
+  background: #fff8e1; border: 3px solid #f0b429; border-radius: var(--rayon);
+  padding: 16px; font-weight: 700; font-size: 1.1rem; margin-bottom: 18px;
+}
+
+/* ============================================================
+   SECTION 8 : IMPRESSION (page 3 uniquement, fond blanc)
+   ============================================================ */
+@media print{
+  body{ background: var(--blanc) !important; }
+  .page{ display: none !important; padding: 0; max-width: none; }
+  .page.active{ display: block !important; }
+  .carte, .graphe-carte{ box-shadow: none; border: 1px solid #ccc; page-break-inside: avoid; }
+  .bande-outils, .onglets, .coach, #toast, .bouton-aide, .bandeau .logo-equipe{ display: none !important; }
+  *{ animation: none !important; transition: none !important; }
+  th{ background: #888 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* ============================================================
+   SECTION 9 : ACCESSIBILITÉ ET RESPONSIVE
+   ============================================================ */
+:focus-visible{ outline: 4px solid #ffd54f; outline-offset: 2px; }
+@media (max-width: 560px){
+  html{ font-size: 17px; }
+  .carte{ padding: 16px; }
+  .maillots-joueurs{ margin-left: 0; width: 100%; }
+  .bouton-action{ min-height: 76px; }
+}
+/* Respect des élèves sensibles aux animations */
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{ animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .ballon-rebond{ animation: none; }
+  .coach .tete{ animation: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+     PAGE 1 : CRÉATION DE L'ÉQUIPE
+     ============================================================ -->
+<section id="page1" class="page active" aria-label="Création de l'équipe">
+  <div class="titre-accueil">
+    <div class="ballon-rebond" aria-hidden="true"><span></span></div>
+    <h1>🏀 BASKET OBSERVER</h1>
+    <p>Crée ton équipe et deviens l'œil du coach !</p>
+  </div>
+
+  <div class="carte">
+    <label class="champ-label" for="nom-equipe">1. Nom de mon équipe</label>
+    <input type="text" id="nom-equipe" maxlength="25" placeholder="Ex : Les Tigres du 94" autocomplete="off">
+
+    <label class="champ-label">2. Ma couleur d'équipe</label>
+    <div class="pastilles" id="pastilles" role="group" aria-label="Choix de la couleur"></div>
+
+    <label class="champ-label">3. Mes joueurs (5 maximum, 1 minimum)</label>
+    <div class="grille-prenoms" id="grille-prenoms"></div>
+
+    <button class="gros-bouton" id="bouton-valider">✅ VALIDER MON ÉQUIPE</button>
+    <div class="message-alerte" id="message-alerte" role="alert"></div>
+
+    <div class="aide-bloc">
+      <button class="bouton-aide" id="aide1" aria-expanded="false" aria-controls="aide1-texte">?</button>
+      <div class="texte-aide" id="aide1-texte">
+        Donne un nom à ton équipe, choisis une couleur, puis écris les prénoms des joueurs observés.
+        Pendant le match, tu noteras ce que tu vois : tirs, rebonds et pertes de balle !
+      </div>
+    </div>
+  </div>
+
+  <div class="coach">
+    <div class="tete" aria-hidden="true">🧢</div>
+    <div class="parole"><b>Coach :</b> <span id="coach1"></span></div>
+  </div>
+</section>
+
+<!-- Transition maillots entre page 1 et page 2 -->
+<div id="transition" aria-hidden="true">
+  <div class="maillots-envol">
+    <div class="maillot-anim"></div><div class="maillot-anim"></div><div class="maillot-anim"></div>
+  </div>
+  <p>C'est parti ! 🏀</p>
+</div>
+
+<!-- ============================================================
+     PAGE 2 : CHOIX DE L'OBSERVATION ET SAISIE
+     ============================================================ -->
+<section id="page2" class="page" aria-label="Observation du match">
+  <div class="bandeau">
+    <div class="logo-equipe" aria-hidden="true"></div>
+    <div>
+      <h2 id="bandeau-nom">Mon équipe</h2>
+      <div class="sous-titre">J'observe le match et je note !</div>
+    </div>
+    <div class="maillots-joueurs" id="bandeau-maillots"></div>
+  </div>
+
+  <div class="carte">
+    <h2 class="sous-titre-section">🎯 Qu'est-ce que j'observe ?</h2>
+    <div class="grille-boutons">
+      <button class="bouton-choix tirs" data-obs="tirs"><span class="icone">🏀</span>TIRS<small>Réussi ou raté</small></button>
+      <button class="bouton-choix rebonds" data-obs="rebonds"><span class="icone">💪</span>REBONDS<small>Offensif ou défensif</small></button>
+      <button class="bouton-choix pertes" data-obs="pertes"><span class="icone">❌</span>PERTES DE BALLE<small>Passe, dribble, marche…</small></button>
+    </div>
+
+    <div id="bloc-joueur" style="display:none">
+      <h2 class="sous-titre-section">👤 Quel joueur j'observe ?</h2>
+      <div class="grille-boutons" id="boutons-joueurs" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"></div>
+    </div>
+
+    <div id="bloc-actions" style="display:none">
+      <h2 class="sous-titre-section">📝 J'enregistre ce que je vois</h2>
+
+      <!-- Type de tir (visible seulement pour l'observation TIRS) -->
+      <div id="bloc-type-tir" style="display:none">
+        <p style="font-weight:700;margin-bottom:8px">Type de tir :</p>
+        <div class="groupe-type" role="group" aria-label="Type de tir">
+          <button class="bouton-type selectionne" data-type="lf">🎯 Lancer franc</button>
+          <button class="bouton-type" data-type="p2">2️⃣ 2 points</button>
+          <button class="bouton-type" data-type="p3">3️⃣ 3 points</button>
+        </div>
+      </div>
+
+      <div class="grille-boutons" id="boutons-actions"></div>
+
+      <!-- Compteurs en direct -->
+      <div class="compteurs" id="compteurs"></div>
+
+      <div class="bande-outils">
+        <button class="bouton-secondaire" id="bouton-annuler">↩ Annuler la dernière action</button>
+        <button class="bouton-secondaire" id="bouton-changer-joueur">👤 Changer de joueur</button>
+        <button class="bouton-secondaire" id="bouton-changer-obs">🎯 Changer d'observation</button>
+        <button class="bouton-secondaire" id="bouton-stats">📊 Voir mes statistiques</button>
+      </div>
+    </div>
+
+    <div class="aide-bloc">
+      <button class="bouton-aide" id="aide2" aria-expanded="false" aria-controls="aide2-texte">?</button>
+      <div class="texte-aide" id="aide2-texte">
+        1) Choisis ce que tu observes (tirs, rebonds ou pertes de balle).
+        2) Choisis le joueur.
+        3) Appuie sur le gros bouton à chaque action du match.
+        Tu t'es trompé ? Utilise « ↩ Annuler la dernière action » !
+      </div>
+    </div>
+  </div>
+
+  <div class="coach">
+    <div class="tete" aria-hidden="true">🧢</div>
+    <div class="parole"><b>Coach :</b> <span id="coach2"></span></div>
+  </div>
+</section>
+
+<!-- ============================================================
+     PAGE 3 : STATISTIQUES ET DIAGRAMMES
+     ============================================================ -->
+<section id="page3" class="page" aria-label="Statistiques">
+  <div class="bandeau">
+    <div class="logo-equipe" aria-hidden="true"></div>
+    <div>
+      <h2 id="bandeau-nom-stats">Mon équipe</h2>
+      <div class="sous-titre">Mes statistiques d'observation</div>
+    </div>
+    <div class="maillots-joueurs" id="bandeau-maillots-stats"></div>
+  </div>
+
+  <div class="onglets" role="tablist">
+    <button class="onglet actif" id="onglet-equipe" role="tab" aria-selected="true">🏫 VUE ÉQUIPE</button>
+    <button class="onglet" id="onglet-eleve" role="tab" aria-selected="false">👤 VUE ÉLÈVE</button>
+  </div>
+
+  <div id="selecteur-eleve" style="display:none; margin-bottom:16px">
+    <div class="grille-boutons" id="boutons-eleve" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"></div>
+  </div>
+
+  <div class="message-coach-stats" id="message-coach-stats"></div>
+
+  <div class="mvp" id="bloc-mvp">
+    <div class="medaille" aria-hidden="true">🥇</div>
+    <div>
+      <div style="font-weight:800">MVP DE L'OBSERVATION</div>
+      <div class="nom-mvp" id="nom-mvp">—</div>
+      <div id="detail-mvp" style="font-weight:600"></div>
+    </div>
+  </div>
+
+  <div class="duo-graphiques">
+    <div class="graphe-carte">
+      <h3>🏀 Tirs réussis / ratés par joueur</h3>
+      <div id="graph-tirs"></div>
+      <div class="legende">
+        <span><span class="pastille-legende" style="background:var(--eq)"></span>Réussis</span>
+        <span><span class="pastille-legende" style="background:#c0392b"></span>Ratés</span>
+      </div>
+    </div>
+    <div class="graphe-carte">
+      <h3>🎯 Réussite de l'équipe aux tirs</h3>
+      <div id="graph-anneau"></div>
+    </div>
+    <div class="graphe-carte">
+      <h3>💪 Rebonds par joueur</h3>
+      <div id="graph-rebonds"></div>
+      <div class="legende">
+        <span><span class="pastille-legende" style="background:#2e86c1"></span>Offensifs</span>
+        <span><span class="pastille-legende" style="background:#f5b041"></span>Défensifs</span>
+      </div>
+    </div>
+    <div class="graphe-carte">
+      <h3>❌ Types de pertes de balle</h3>
+      <div id="graph-pertes"></div>
+    </div>
+  </div>
+
+  <div class="carte">
+    <h3 style="margin-bottom:12px">📋 Tableau récapitulatif</h3>
+    <div class="tableau-scroll">
+      <table id="tableau-recap">
+        <thead>
+          <tr><th>Joueur</th><th>Tirs tentés</th><th>Tirs réussis</th><th>% réussite</th><th>Rebonds</th><th>Pertes de balle</th></tr>
+        </thead>
+        <tbody></tbody>
+        <tfoot></tfoot>
+      </table>
+    </div>
+  </div>
+
+  <div class="bande-outils">
+    <button class="bouton-secondaire" id="bouton-retour-obs">◀ Retour à l'observation</button>
+    <button class="bouton-secondaire" id="bouton-imprimer">🖨️ Imprimer / PDF</button>
+    <button class="bouton-secondaire" id="bouton-csv">💾 Exporter en CSV</button>
+    <button class="bouton-secondaire" id="bouton-reset">🔄 Nouvelle observation</button>
+  </div>
+
+  <div class="coach">
+    <div class="tete" aria-hidden="true">🧢</div>
+    <div class="parole"><b>Coach :</b> <span id="coach3"></span></div>
+  </div>
+</section>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+/* ============================================================
+   SECTION A : DONNÉES ET SAUVEGARDE (localStorage)
+   ============================================================ */
+var CLE_SAUVEGARDE = "basketObservation.v1";
+
+var COULEURS = [
+  { nom: "rouge",      hex: "#e74c3c", fonce: "#a93226" },
+  { nom: "orange",     hex: "#e67e22", fonce: "#b35a10" },
+  { nom: "jaune",      hex: "#f1c40f", fonce: "#b7950b" },
+  { nom: "vert clair", hex: "#58d68d", fonce: "#28b463" },
+  { nom: "vert foncé", hex: "#1e8449", fonce: "#145a32" },
+  { nom: "turquoise",  hex: "#48c9b0", fonce: "#148f77" },
+  { nom: "bleu clair", hex: "#5dade2", fonce: "#2e86c1" },
+  { nom: "bleu foncé", hex: "#2c3e94", fonce: "#1a2760" },
+  { nom: "violet",     hex: "#8e44ad", fonce: "#5b2c6f" },
+  { nom: "rose",       hex: "#ec7fa9", fonce: "#c04a78" },
+  { nom: "marron",     hex: "#8d6e63", fonce: "#5d4037" },
+  { nom: "noir",       hex: "#34495e", fonce: "#1c2833" }
+];
+
+/* État global de l'application */
+var etat = {
+  equipe: null,        /* { nom, couleur (index), joueurs: [prénoms] } */
+  observation: null,   /* "tirs" | "rebonds" | "pertes" */
+  joueurActif: null,   /* index du joueur observé */
+  typeTir: "lf",       /* "lf" | "p2" | "p3" */
+  donnees: []          /* une fiche par joueur */
+};
+
+/* Historique des actions pour le bouton « Annuler » */
+var historique = [];
+
+function joueurVide(){
+  return {
+    tirs:   { lf: { r:0, t:0 }, p2: { r:0, t:0 }, p3: { r:0, t:0 } },
+    rebonds:{ off: 0, def: 0 },
+    pertes: { passe: 0, dribble: 0, marche: 0, vole: 0 }
+  };
+}
+
+function sauvegarder(){
+  try{
+    localStorage.setItem(CLE_SAUVEGARDE, JSON.stringify({ etat: etat, historique: historique }));
+  }catch(e){ /* stockage indisponible : l'app continue sans sauvegarde */ }
+}
+
+function charger(){
+  try{
+    var brut = localStorage.getItem(CLE_SAUVEGARDE);
+    if(!brut) return false;
+    var obj = JSON.parse(brut);
+    if(obj && obj.etat && obj.etat.equipe){
+      etat = obj.etat;
+      historique = obj.historique || [];
+      return true;
+    }
+  }catch(e){ /* données corrompues : on repart de zéro */ }
+  return false;
+}
+
+/* ============================================================
+   SECTION B : SON SIMPLE (Web Audio API, aucun fichier)
+   ============================================================ */
+var contexteAudio = null;
+
+function jouerSon(freq, duree, type){
+  try{
+    if(!contexteAudio){
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return;
+      contexteAudio = new AC();
+    }
+    if(contexteAudio.state === "suspended") contexteAudio.resume();
+    var osc = contexteAudio.createOscillator();
+    var gain = contexteAudio.createGain();
+    osc.type = type || "sine";
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.18, contexteAudio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, contexteAudio.currentTime + duree);
+    osc.connect(gain);
+    gain.connect(contexteAudio.destination);
+    osc.start();
+    osc.stop(contexteAudio.currentTime + duree);
+  }catch(e){ /* le son ne doit jamais bloquer l'app */ }
+}
+function sonSucces(){ jouerSon(660, .12, "sine"); setTimeout(function(){ jouerSon(880, .18, "sine"); }, 110); }
+function sonEchec(){ jouerSon(220, .22, "square"); }
+function sonClic(){ jouerSon(520, .08, "triangle"); }
+
+/* ============================================================
+   SECTION C : COACH VIRTUEL (conseils et encouragements)
+   ============================================================ */
+var CONSEILS = [
+  "Un bon collectif, c'est 5 joueurs qui jouent ensemble !",
+  "Avant de recevoir le ballon, éloigne-toi de ton défenseur : c'est le démarquage !",
+  "Passe le ballon dès qu'un coéquipier est seul : la passe vaut plus que le dribble.",
+  "Pour rebondir, place-toi ENTRE l'adversaire et le panier !",
+  "Au tir : coude sous le ballon, poignet souple, les jambes poussent !",
+  "Protège ton ballon près du corps, les coudes rentrés.",
+  "Le fair-play d'abord : on serre la main à la fin du match !",
+  "Reste en équilibre quand tu tires : pieds stables, yeux sur l'anneau.",
+  "Pour bloquer ton adversaire au rebond, tourne-lui le dos : c'est le box-out !",
+  "Une passe courte et sûre vaut mieux qu'une passe longue risquée.",
+  "Regarde avant de passer : un joueur qui observe bien est un joueur qui anticipe !",
+  "Si tu perds le ballon, cours vite te replacer en défense !",
+  "Sur chaque tir adverse, lève les deux bras sans pousser.",
+  "Rebond offensif = deuxième chance de marquer. Sois prêt à sauter !"
+];
+
+var ENCOURAGEMENTS_SERIE = [
+  "🔥 Tu es en feu ! Série de 3 paniers !",
+  "🌟 Incroyable précision !",
+  "👏 Super observation, continue comme ça !",
+  "💪 Le coach est fier de toi !"
+];
+
+function conseilAleatoire(){ return CONSEILS[Math.floor(Math.random() * CONSEILS.length)]; }
+
+/* Toast d'encouragement (disparaît tout seul) */
+var minuteurToast = null;
+function montrerToast(texte){
+  var t = document.getElementById("toast");
+  t.textContent = texte;
+  t.classList.add("visible");
+  if(minuteurToast) clearTimeout(minuteurToast);
+  minuteurToast = setTimeout(function(){ t.classList.remove("visible"); }, 2600);
+}
+
+/* ============================================================
+   SECTION D : NAVIGATION ENTRE LES PAGES
+   ============================================================ */
+function afficherPage(id){
+  var pages = document.querySelectorAll(".page");
+  for(var i = 0; i < pages.length; i++) pages[i].classList.remove("active");
+  document.getElementById(id).classList.add("active");
+  window.scrollTo(0, 0);
+  if(id === "page3") rendreStatistiques();
+}
+
+/* Applique la couleur d'équipe au thème entier */
+function appliquerTheme(){
+  var c = COULEURS[etat.equipe.couleur];
+  document.documentElement.style.setProperty("--eq", c.hex);
+  document.documentElement.style.setProperty("--eq-fonce", c.fonce);
+}
+
+/* Remplit les bandeaux (nom + maillots des prénoms) */
+function remplirBandeaux(){
+  var noms = ["bandeau-nom", "bandeau-nom-stats"];
+  for(var i = 0; i < noms.length; i++){
+    document.getElementById(noms[i]).textContent = "🏀 " + etat.equipe.nom;
+  }
+  var zones = ["bandeau-maillots", "bandeau-maillots-stats"];
+  for(var j = 0; j < zones.length; j++){
+    var zone = document.getElementById(zones[j]);
+    zone.innerHTML = "";
+    etat.equipe.joueurs.forEach(function(p){
+      var m = document.createElement("div");
+      m.className = "maillot";
+      m.textContent = p;
+      zone.appendChild(m);
+    });
+  }
+}
+
+/* ============================================================
+   SECTION E : PAGE 1 — CRÉATION DE L'ÉQUIPE
+   ============================================================ */
+var couleurChoisie = null;
+
+function construirePage1(){
+  /* 12 pastilles de couleur */
+  var zone = document.getElementById("pastilles");
+  zone.innerHTML = "";
+  COULEURS.forEach(function(c, i){
+    var b = document.createElement("button");
+    b.className = "pastille";
+    b.style.background = c.hex;
+    b.setAttribute("aria-label", "Couleur " + c.nom);
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l6 6L20 6" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    b.addEventListener("click", function(){
+      couleurChoisie = i;
+      var toutes = zone.querySelectorAll(".pastille");
+      for(var k = 0; k < toutes.length; k++) toutes[k].classList.remove("selectionnee");
+      b.classList.add("selectionnee");
+      cacherAlerte();
+      sonClic();
+      /* Aperçu immédiat du thème */
+      document.documentElement.style.setProperty("--eq", c.hex);
+      document.documentElement.style.setProperty("--eq-fonce", c.fonce);
+    });
+    zone.appendChild(b);
+  });
+
+  /* 5 champs prénoms */
+  var grille = document.getElementById("grille-prenoms");
+  grille.innerHTML = "";
+  for(var n = 0; n < 5; n++){
+    var inp = document.createElement("input");
+    inp.type = "text";
+    inp.maxLength = 15;
+    inp.placeholder = "Prénom du joueur " + (n + 1) + (n === 0 ? " (obligatoire)" : "");
+    inp.autocomplete = "off";
+    inp.setAttribute("aria-label", "Prénom du joueur " + (n + 1));
+    grille.appendChild(inp);
+  }
+
+  /* Conseil du coach aléatoire */
+  document.getElementById("coach1").textContent = conseilAleatoire();
+
+  /* Info-bulles « ? » */
+  brancherAide("aide1", "aide1-texte");
+  brancherAide("aide2", "aide2-texte");
+
+  document.getElementById("bouton-valider").addEventListener("click", validerEquipe);
+}
+
+function afficherAlerte(texte){
+  var m = document.getElementById("message-alerte");
+  m.textContent = "💡 " + texte;
+  m.classList.remove("visible");
+  /* Force le redémarrage de l'animation de secousse */
+  void m.offsetWidth;
+  m.classList.add("visible");
+  jouerSon(200, .2, "square");
+}
+function cacherAlerte(){ document.getElementById("message-alerte").classList.remove("visible"); }
+
+function validerEquipe(){
+  var nom = document.getElementById("nom-equipe").value.trim();
+  var champs = document.querySelectorAll("#grille-prenoms input");
+  var joueurs = [];
+  for(var i = 0; i < champs.length; i++){
+    var v = champs[i].value.trim();
+    if(v) joueurs.push(v);
+  }
+  if(couleurChoisie === null){ afficherAlerte("Choisis une couleur ! Appuie sur une pastille ronde."); return; }
+  if(joueurs.length === 0){ afficherAlerte("Écris au moins 1 prénom dans le premier champ !"); return; }
+  if(!nom){ afficherAlerte("Donne un nom à ton équipe, elle le mérite !"); return; }
+
+  etat.equipe = { nom: nom, couleur: couleurChoisie, joueurs: joueurs };
+  etat.donnees = [];
+  for(var j = 0; j < joueurs.length; j++) etat.donnees.push(joueurVide());
+  etat.observation = null;
+  etat.joueurActif = null;
+  historique = [];
+  sauvegarder();
+  sonSucces();
+
+  /* Animation de transition maillots puis passage automatique à la page 2 */
+  appliquerTheme();
+  remplirBandeaux();
+  preparerPage2();
+  var trans = document.getElementById("transition");
+  trans.classList.add("visible");
+  setTimeout(function(){
+    trans.classList.remove("visible");
+    afficherPage("page2");
+    montrerToast("🏀 Équipe prête : bon match d'observation !");
+  }, 1300);
+}
+
+/* ============================================================
+   SECTION F : PAGE 2 — OBSERVATION
+   ============================================================ */
+var LIBELLES_PERTES = { passe: "Passe ratée", dribble: "Dribble perdu", marche: "Marcher / faute", vole: "Ballon volé" };
+var serieReussite = 0; /* série de paniers réussis pour l'encouragement */
+
+function preparerPage2(){
+  document.getElementById("coach2").textContent = conseilAleatoire();
+  desactiverObservation();
+  construireBoutonsJoueurs();
+}
+
+function desactiverObservation(){
+  etat.observation = null;
+  etat.joueurActif = null;
+  document.getElementById("bloc-joueur").style.display = "none";
+  document.getElementById("bloc-actions").style.display = "none";
+  var bs = document.querySelectorAll(".bouton-choix");
+  for(var i = 0; i < bs.length; i++) bs[i].classList.remove("actif");
+}
+
+/* Boutons de choix d'observation (tirs / rebonds / pertes) */
+var boutonsChoix = document.querySelectorAll(".bouton-choix");
+for(var iChoix = 0; iChoix < boutonsChoix.length; iChoix++){
+  boutonsChoix[iChoix].addEventListener("click", function(){
+    etat.observation = this.getAttribute("data-obs");
+    for(var k = 0; k < boutonsChoix.length; k++) boutonsChoix[k].classList.remove("actif");
+    this.classList.add("actif");
+    document.getElementById("bloc-joueur").style.display = "block";
+    document.getElementById("bloc-actions").style.display = "none";
+    sonClic();
+  });
+}
+
+function construireBoutonsJoueurs(){
+  var zone = document.getElementById("boutons-joueurs");
+  zone.innerHTML = "";
+  etat.equipe.joueurs.forEach(function(p, idx){
+    var b = document.createElement("button");
+    b.className = "bouton-joueur";
+    b.textContent = p;
+    b.addEventListener("click", function(){
+      etat.joueurActif = idx;
+      var tous = zone.querySelectorAll(".bouton-joueur");
+      for(var k = 0; k < tous.length; k++) tous[k].classList.remove("selectionne");
+      b.classList.add("selectionne");
+      document.getElementById("bloc-actions").style.display = "block";
+      construireBoutonsActions();
+      rendreCompteurs();
+      sonClic();
+    });
+    zone.appendChild(b);
+  });
+}
+
+function construireBoutonsActions(){
+  var zone = document.getElementById("boutons-actions");
+  zone.innerHTML = "";
+  document.getElementById("bloc-type-tir").style.display = (etat.observation === "tirs") ? "block" : "none";
+
+  function grosBouton(libelle, classe, gestionnaire){
+    var b = document.createElement("button");
+    b.className = "bouton-action " + classe;
+    b.textContent = libelle;
+    b.addEventListener("click", function(){ gestionnaire(b); });
+    zone.appendChild(b);
+  }
+
+  if(etat.observation === "tirs"){
+    grosBouton("✅ Panier réussi", "ok", function(btn){ enregistrer("tir", true, btn); });
+    grosBouton("❌ Panier raté", "ko", function(btn){ enregistrer("tir", false, btn); });
+  }else if(etat.observation === "rebonds"){
+    grosBouton("💪 Rebond OFFENSIF", "ok", function(btn){ enregistrer("rebond", "off", btn); });
+    grosBouton("🛡️ Rebond DÉFENSIF", "neutre", function(btn){ enregistrer("rebond", "def", btn); });
+  }else if(etat.observation === "pertes"){
+    grosBouton("🚫 " + LIBELLES_PERTES.passe, "ko", function(btn){ enregistrer("perte", "passe", btn); });
+    grosBouton("🌀 " + LIBELLES_PERTES.dribble, "ko", function(btn){ enregistrer("perte", "dribble", btn); });
+    grosBouton("🚶 " + LIBELLES_PERTES.marche, "ko", function(btn){ enregistrer("perte", "marche", btn); });
+    grosBouton("🧤 " + LIBELLES_PERTES.vole, "ko", function(btn){ enregistrer("perte", "vole", btn); });
+  }
+}
+
+/* Enregistre une observation avec retour immédiat (animation + son + compteur) */
+function enregistrer(type, valeur, bouton){
+  if(etat.joueurActif === null) return;
+  var d = etat.donnees[etat.joueurActif];
+  var detail = {};
+
+  if(type === "tir"){
+    var t = etat.typeTir;
+    d.tirs[t].t++;
+    if(valeur){ d.tirs[t].r++; }
+    detail = { type: "tir", t: t, reussi: valeur };
+    if(valeur){
+      serieReussite++;
+      sonSucces();
+      if(serieReussite >= 3){
+        montrerToast(ENCOURAGEMENTS_SERIE[Math.floor(Math.random() * ENCOURAGEMENTS_SERIE.length)]);
+        serieReussite = 0;
+      }
+    }else{
+      serieReussite = 0;
+      sonEchec();
+    }
+  }else if(type === "rebond"){
+    d.rebonds[valeur]++;
+    detail = { type: "rebond", cote: valeur };
+    sonSucces();
+  }else if(type === "perte"){
+    d.pertes[valeur]++;
+    detail = { type: "perte", sorte: valeur };
+    sonEchec();
+  }
+
+  historique.push({ joueur: etat.joueurActif, detail: detail });
+  sauvegarder();
+
+  /* Animation du bouton cliqué */
+  bouton.classList.remove("clic");
+  void bouton.offsetWidth;
+  bouton.classList.add("clic");
+
+  rendreCompteurs();
+}
+
+/* Annule la dernière action (historique) */
+function annulerDerniere(){
+  if(historique.length === 0){ montrerToast("🙂 Rien à annuler !"); return; }
+  var action = historique.pop();
+  var d = etat.donnees[action.joueur];
+  var det = action.detail;
+  if(det.type === "tir"){
+    d.tirs[det.t].t--;
+    if(det.reussi) d.tirs[det.t].r--;
+  }else if(det.type === "rebond"){
+    d.rebonds[det.cote]--;
+  }else if(det.type === "perte"){
+    d.pertes[det.sorte]--;
+  }
+  sauvegarder();
+  rendreCompteurs();
+  montrerToast("↩ Dernière action annulée");
+  sonClic();
+}
+
+/* Toggle du type de tir */
+var boutonsType = document.querySelectorAll(".bouton-type");
+for(var iType = 0; iType < boutonsType.length; iType++){
+  boutonsType[iType].addEventListener("click", function(){
+    etat.typeTir = this.getAttribute("data-type");
+    for(var k = 0; k < boutonsType.length; k++) boutonsType[k].classList.remove("selectionne");
+    this.classList.add("selectionne");
+    sonClic();
+  });
+}
+
+/* Compteurs en direct selon l'observation en cours */
+function rendreCompteurs(){
+  var zone = document.getElementById("compteurs");
+  if(etat.joueurActif === null || !etat.observation){ zone.innerHTML = ""; return; }
+  var d = etat.donnees[etat.joueurActif];
+  var nom = etat.equipe.joueurs[etat.joueurActif];
+
+  /* Valeurs affichées avant rafraîchissement (pour animer les changements) */
+  var avant = {};
+  for(var i = 0; i < zone.children.length; i++){
+    avant[zone.children[i].getAttribute("data-etq")] = parseInt(zone.children[i].querySelector(".valeur").textContent, 10);
+  }
+
+  var liste = [];
+  if(etat.observation === "tirs"){
+    var tentes = d.tirs.lf.t + d.tirs.p2.t + d.tirs.p3.t;
+    var reussis = d.tirs.lf.r + d.tirs.p2.r + d.tirs.p3.r;
+    liste = [
+      { etq: "tentees", etiquette: "Tirs tentés (" + nom + ")", valeur: tentes },
+      { etq: "reussis", etiquette: "✅ Réussis", valeur: reussis },
+      { etq: "rates", etiquette: "❌ Ratés", valeur: tentes - reussis }
+    ];
+  }else if(etat.observation === "rebonds"){
+    liste = [
+      { etq: "off", etiquette: "💪 Offensifs (" + nom + ")", valeur: d.rebonds.off },
+      { etq: "def", etiquette: "🛡️ Défensifs (" + nom + ")", valeur: d.rebonds.def },
+      { etq: "total", etiquette: "Total", valeur: d.rebonds.off + d.rebonds.def }
+    ];
+  }else if(etat.observation === "pertes"){
+    liste = [
+      { etq: "passe", etiquette: "🚫 " + LIBELLES_PERTES.passe, valeur: d.pertes.passe },
+      { etq: "dribble", etiquette: "🌀 " + LIBELLES_PERTES.dribble, valeur: d.pertes.dribble },
+      { etq: "marche", etiquette: "🚶 " + LIBELLES_PERTES.marche, valeur: d.pertes.marche },
+      { etq: "vole", etiquette: "🧤 " + LIBELLES_PERTES.vole, valeur: d.pertes.vole }
+    ];
+  }
+
+  zone.innerHTML = "";
+  liste.forEach(function(c){
+    var div = document.createElement("div");
+    div.className = "compteur";
+    div.setAttribute("data-etq", c.etq);
+    div.innerHTML = '<div class="valeur">' + c.valeur + '</div><div class="etiquette">' + c.etiquette + '</div>';
+    if(avant[c.etq] !== undefined && avant[c.etq] !== c.valeur){
+      div.querySelector(".valeur").classList.add("grand");
+    }
+    zone.appendChild(div);
+  });
+}
+
+/* Boutons « Changer de joueur », « Changer d'observation », « Annuler », « Stats » */
+document.getElementById("bouton-changer-joueur").addEventListener("click", function(){
+  etat.joueurActif = null;
+  document.getElementById("bloc-actions").style.display = "none";
+  document.getElementById("compteurs").innerHTML = "";
+  var tous = document.querySelectorAll("#boutons-joueurs .bouton-joueur");
+  for(var i = 0; i < tous.length; i++) tous[i].classList.remove("selectionne");
+  document.getElementById("bloc-joueur").style.display = "block";
+  sonClic();
+});
+document.getElementById("bouton-changer-obs").addEventListener("click", function(){
+  desactiverObservation();
+  sonClic();
+});
+document.getElementById("bouton-annuler").addEventListener("click", annulerDerniere);
+document.getElementById("bouton-stats").addEventListener("click", function(){
+  sonClic();
+  afficherPage("page3");
+});
+
+/* ============================================================
+   SECTION G : PAGE 3 — STATISTIQUES ET DIAGRAMMES (SVG)
+   ============================================================ */
+var vueEleveIdx = 0;
+
+function totauxJoueur(d){
+  var tentes = d.tirs.lf.t + d.tirs.p2.t + d.tirs.p3.t;
+  var reussis = d.tirs.lf.r + d.tirs.p2.r + d.tirs.p3.r;
+  var rebonds = d.rebonds.off + d.rebonds.def;
+  var pertes = d.pertes.passe + d.pertes.dribble + d.pertes.marche + d.pertes.vole;
+  return { tentes: tentes, reussis: reussis, rebonds: rebonds, pertes: pertes };
+}
+
+/* Statistiques globales de l'équipe */
+function totauxEquipe(){
+  var tot = { tentes:0, reussis:0, rebonds:0, pertes:0, off:0, def:0,
+              pertesDetail: { passe:0, dribble:0, marche:0, vole:0 } };
+  etat.donnees.forEach(function(d){
+    var t = totauxJoueur(d);
+    tot.tentes += t.tentes; tot.reussis += t.reussis;
+    tot.rebonds += t.rebonds; tot.pertes += t.pertes;
+    tot.off += d.rebonds.off; tot.def += d.rebonds.def;
+    for(var k in tot.pertesDetail) tot.pertesDetail[k] += d.pertes[k];
+  });
+  return tot;
+}
+
+/* Échappe le texte inséré dans les SVG et le HTML */
+function echapper(txt){
+  return String(txt).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/* Construit un diagramme en barres groupées ou empilées en SVG */
+function svgBarres(conteneurId, series, cats, empile){
+  var max = 0, i, j;
+  if(empile){
+    for(i = 0; i < cats.length; i++){
+      var somme = 0;
+      for(j = 0; j < series.length; j++) somme += series[j].valeurs[i];
+      max = Math.max(max, somme);
+    }
+  }else{
+    for(j = 0; j < series.length; j++)
+      for(i = 0; i < cats.length; i++) max = Math.max(max, series[j].valeurs[i]);
+  }
+  max = Math.max(max, 1);
+
+  var W = 420, H = 260, margeBas = 44, margeHaut = 16;
+  var hauteurUtile = H - margeBas - margeHaut;
+  var pas = W / Math.max(cats.length, 1);
+  var largBarre = Math.min(52, pas * 0.6);
+
+  var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Diagramme en barres">';
+  /* Lignes de repère horizontales */
+  for(var g = 0; g <= 4; g++){
+    var y = margeHaut + hauteurUtile * (1 - g / 4);
+    s += '<line x1="8" y1="' + y + '" x2="' + (W - 8) + '" y2="' + y + '" stroke="#e5d9c9" stroke-width="1"/>';
+    s += '<text x="10" y="' + (y - 4) + '" font-size="11" fill="#9a8a76">' + Math.round(max * g / 4) + '</text>';
+  }
+
+  for(i = 0; i < cats.length; i++){
+    var centre = pas * i + pas / 2;
+    s += '<text x="' + centre + '" y="' + (H - 8) + '" font-size="13" font-weight="bold" text-anchor="middle" fill="#2b1d12">' + echapper(cats[i]) + '</text>';
+    if(empile){
+      var yCumul = margeHaut + hauteurUtile;
+      for(j = 0; j < series.length; j++){
+        var v = series[j].valeurs[i];
+        if(v <= 0) continue;
+        var h = hauteurUtile * v / max;
+        yCumul -= h;
+        s += '<rect class="barre-anim" x="' + (centre - largBarre / 2) + '" y="' + yCumul + '" width="' + largBarre + '" height="' + h + '" rx="4" fill="' + series[j].couleur + '" style="animation-delay:' + (i * 0.08) + 's"><title>' + echapper(series[j].nom) + ' : ' + v + '</title></rect>';
+      }
+    }else{
+      var largUnit = largBarre / series.length;
+      for(j = 0; j < series.length; j++){
+        var v2 = series[j].valeurs[i];
+        var h2 = hauteurUtile * v2 / max;
+        var x = centre - largBarre / 2 + j * largUnit;
+        if(v2 > 0){
+          s += '<rect class="barre-anim" x="' + x + '" y="' + (margeHaut + hauteurUtile - h2) + '" width="' + (largUnit - 2) + '" height="' + h2 + '" rx="3" fill="' + series[j].couleur + '" style="animation-delay:' + (i * 0.08 + j * 0.05) + 's"><title>' + echapper(series[j].nom) + ' : ' + v2 + '</title></rect>';
+          s += '<text x="' + (x + largUnit / 2) + '" y="' + (margeHaut + hauteurUtile - h2 - 4) + '" font-size="11" font-weight="bold" text-anchor="middle" fill="#2b1d12">' + v2 + '</text>';
+        }
+      }
+    }
+  }
+  s += '</svg>';
+  document.getElementById(conteneurId).innerHTML = s;
+}
+
+/* Anneau (donut) du pourcentage de réussite aux tirs */
+function svgAnneau(conteneurId, reussis, tentes){
+  var pct = tentes > 0 ? Math.round(reussis * 100 / tentes) : 0;
+  var R = 70, C = 2 * Math.PI * R;
+  var W = 300, H = 230;
+  var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Pourcentage de réussite aux tirs : ' + pct + ' pour cent">';
+  s += '<circle cx="150" cy="110" r="' + R + '" fill="none" stroke="#eee1d1" stroke-width="26"/>';
+  s += '<circle class="anneau-valeur" id="arc-anneau" cx="150" cy="110" r="' + R + '" fill="none" stroke="var(--eq)" stroke-width="26" stroke-linecap="round"'
+     + ' stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + C.toFixed(1) + '"'
+     + ' transform="rotate(-90 150 110)"/>';
+  s += '<text x="150" y="105" text-anchor="middle" font-size="42" font-weight="900" fill="#2b1d12">' + pct + '%</text>';
+  s += '<text x="150" y="132" text-anchor="middle" font-size="15" font-weight="bold" fill="#7f8c8d">' + reussis + ' / ' + tentes + ' tirs</text>';
+  s += '</svg>';
+  document.getElementById(conteneurId).innerHTML = s;
+  /* Animation : on déclenche la transition du dashoffset après le rendu */
+  var arc = document.getElementById("arc-anneau");
+  var cible = C * (1 - (tentes > 0 ? reussis / tentes : 0));
+  requestAnimationFrame(function(){
+    requestAnimationFrame(function(){ arc.style.strokeDashoffset = cible.toFixed(1); });
+  });
+}
+
+/* Diagramme en barres horizontales pour les types de pertes de balle */
+function svgPertes(conteneurId, detail){
+  var entrees = [
+    { nom: "Passe ratée", v: detail.passe, c: "#c0392b" },
+    { nom: "Dribble perdu", v: detail.dribble, c: "#e67e22" },
+    { nom: "Marcher / faute", v: detail.marche, c: "#8e44ad" },
+    { nom: "Ballon volé", v: detail.vole, c: "#2c3e94" }
+  ];
+  var max = 1;
+  entrees.forEach(function(e){ max = Math.max(max, e.v); });
+  var W = 420, H = 200, x0 = 150, largUtile = W - x0 - 40;
+  var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Types de pertes de balle">';
+  entrees.forEach(function(e, i){
+    var y = 18 + i * 44;
+    var l = largUtile * e.v / max;
+    s += '<text x="' + (x0 - 8) + '" y="' + (y + 16) + '" font-size="13" font-weight="bold" text-anchor="end" fill="#2b1d12">' + e.nom + '</text>';
+    if(e.v > 0){
+      s += '<rect class="barre-anim" x="' + x0 + '" y="' + y + '" width="' + l + '" height="28" rx="6" fill="' + e.c + '" style="animation-delay:' + (i * 0.1) + 's"><title>' + e.nom + ' : ' + e.v + '</title></rect>';
+      s += '<text x="' + (x0 + l + 6) + '" y="' + (y + 19) + '" font-size="14" font-weight="900" fill="#2b1d12">' + e.v + '</text>';
+    }else{
+      s += '<rect x="' + x0 + '" y="' + y + '" width="4" height="28" rx="2" fill="#e5d9c9"/>';
+    }
+  });
+  s += '</svg>';
+  document.getElementById(conteneurId).innerHTML = s;
+}
+
+/* Construit tous les graphiques, le tableau, le MVP et le message du coach */
+function rendreStatistiques(){
+  appliquerTheme();
+  var totE = totauxEquipe();
+  var estVueEquipe = document.getElementById("onglet-equipe").classList.contains("actif");
+
+  /* Périmètre : toute l'équipe ou un seul joueur */
+  var idxVisibles = estVueEquipe
+    ? etat.equipe.joueurs.map(function(p, i){ return i; })
+    : [vueEleveIdx];
+  var nomsVisibles = idxVisibles.map(function(i){ return etat.equipe.joueurs[i]; });
+
+  function serieDepuis(fct, couleur, nom){
+    return { nom: nom, couleur: couleur, valeurs: idxVisibles.map(function(i){ return fct(etat.donnees[i]); }) };
+  }
+
+  /* Barres : tirs réussis / ratés */
+  svgBarres("graph-tirs", [
+    serieDepuis(function(d){ return totauxJoueur(d).reussis; }, "var(--eq)", "Réussis"),
+    serieDepuis(function(d){ return totauxJoueur(d).tentes - totauxJoueur(d).reussis; }, "#c0392b", "Ratés")
+  ], nomsVisibles, false);
+
+  /* Anneau : réussite aux tirs */
+  var reussisScope = 0, tentesScope = 0;
+  idxVisibles.forEach(function(i){
+    var t = totauxJoueur(etat.donnees[i]);
+    reussisScope += t.reussis; tentesScope += t.tentes;
+  });
+  svgAnneau("graph-anneau", reussisScope, tentesScope);
+
+  /* Barres empilées : rebonds */
+  svgBarres("graph-rebonds", [
+    serieDepuis(function(d){ return d.rebonds.off; }, "#2e86c1", "Offensifs"),
+    serieDepuis(function(d){ return d.rebonds.def; }, "#f5b041", "Défensifs")
+  ], nomsVisibles, true);
+
+  /* Pertes de balle */
+  if(estVueEquipe){
+    svgPertes("graph-pertes", totE.pertesDetail);
+  }else{
+    svgPertes("graph-pertes", etat.donnees[vueEleveIdx].pertes);
+  }
+
+  /* MVP : joueur le plus efficace (réussis + rebonds − pertes) */
+  var meilleurIdx = 0, meilleurScore = -Infinity;
+  etat.equipe.joueurs.forEach(function(p, i){
+    var t = totauxJoueur(etat.donnees[i]);
+    var score = t.reussis + t.rebonds - t.pertes;
+    if(score > meilleurScore){ meilleurScore = score; meilleurIdx = i; }
+  });
+  var tMvp = totauxJoueur(etat.donnees[meilleurIdx]);
+  document.getElementById("nom-mvp").textContent = "🏅 " + etat.equipe.joueurs[meilleurIdx];
+  document.getElementById("detail-mvp").textContent =
+    tMvp.reussis + " tir(s) réussi(s), " + tMvp.rebonds + " rebond(s) — score d'efficacité : " + Math.max(meilleurScore, 0);
+  /* Relance l'animation de la médaille */
+  var med = document.querySelector("#bloc-mvp .medaille");
+  med.style.animation = "none"; void med.offsetWidth; med.style.animation = "";
+
+  /* Tableau récapitulatif */
+  var tbody = document.querySelector("#tableau-recap tbody");
+  tbody.innerHTML = "";
+  var tEquipe = { tentes:0, reussis:0, rebonds:0, pertes:0 };
+  etat.equipe.joueurs.forEach(function(p, i){
+    var t = totauxJoueur(etat.donnees[i]);
+    tEquipe.tentes += t.tentes; tEquipe.reussis += t.reussis;
+    tEquipe.rebonds += t.rebonds; tEquipe.pertes += t.pertes;
+    var pct = t.tentes > 0 ? Math.round(t.reussis * 100 / t.tentes) + " %" : "—";
+    var tr = document.createElement("tr");
+    tr.innerHTML = "<td class='joueur-nom'>" + echapper(p) + "</td><td>" + t.tentes + "</td><td>" + t.reussis + "</td><td>" + pct + "</td><td>" + t.rebonds + "</td><td>" + t.pertes + "</td>";
+    tbody.appendChild(tr);
+  });
+  var pctE = tEquipe.tentes > 0 ? Math.round(tEquipe.reussis * 100 / tEquipe.tentes) + " %" : "—";
+  document.querySelector("#tableau-recap tfoot").innerHTML =
+    "<tr><td class='joueur-nom'>ÉQUIPE</td><td>" + tEquipe.tentes + "</td><td>" + tEquipe.reussis + "</td><td>" + pctE + "</td><td>" + tEquipe.rebonds + "</td><td>" + tEquipe.pertes + "</td></tr>";
+
+  /* Messages du coach */
+  document.getElementById("coach3").textContent = conseilAleatoire();
+  document.getElementById("message-coach-stats").innerHTML = messageCoach(tEquipe, totE);
+}
+
+/* Message du coach calculé à partir des statistiques */
+function messageCoach(tEq, totE){
+  if(tEq.tentes === 0 && tEq.rebonds === 0 && tEq.pertes === 0){
+    return "🧢 Aucune donnée pour l'instant… Retourne observer le match, je compte sur toi !";
+  }
+  var msgs = [];
+  if(tEq.tentes > 0){
+    var pct = Math.round(tEq.reussis * 100 / tEq.tentes);
+    if(pct >= 60) msgs.push("🎯 Ton adresse au tir est à " + pct + " % : bravo, continue comme ça !");
+    else if(pct >= 40) msgs.push("🎯 " + pct + " % de réussite au tir : solide ! Vise un peu plus de force dans les jambes.");
+    else msgs.push("🎯 Seulement " + pct + " % de réussite au tir : travaille l'équilibre et le coude sous le ballon.");
+  }
+  if(totE.pertes >= tEq.reussis + 3 && totE.pertes > 0){
+    msgs.push("⚠️ Beaucoup de pertes de balle : privilégiez les passes courtes et protégez le ballon !");
+  }
+  if(totE.rebonds === 0){
+    msgs.push("💪 Aucun rebond noté : place-toi entre l'adversaire et le panier !");
+  }else if(totE.off > totE.def){
+    msgs.push("💪 Beaucoup de rebonds offensifs : continue d'attaquer l'anneau après les tirs !");
+  }
+  if(msgs.length === 0) msgs.push("👏 Bonne observation ! Le collectif paie toujours.");
+  return "🧢 " + msgs.join(" ");
+}
+
+/* Onglets Vue Équipe / Vue Élève */
+document.getElementById("onglet-equipe").addEventListener("click", function(){
+  this.classList.add("actif");
+  document.getElementById("onglet-eleve").classList.remove("actif");
+  this.setAttribute("aria-selected", "true");
+  document.getElementById("onglet-eleve").setAttribute("aria-selected", "false");
+  document.getElementById("selecteur-eleve").style.display = "none";
+  rendreStatistiques();
+});
+document.getElementById("onglet-eleve").addEventListener("click", function(){
+  this.classList.add("actif");
+  document.getElementById("onglet-equipe").classList.remove("actif");
+  this.setAttribute("aria-selected", "true");
+  document.getElementById("onglet-equipe").setAttribute("aria-selected", "false");
+  construireSelecteurEleve();
+  document.getElementById("selecteur-eleve").style.display = "block";
+  rendreStatistiques();
+});
+
+function construireSelecteurEleve(){
+  var zone = document.getElementById("boutons-eleve");
+  zone.innerHTML = "";
+  etat.equipe.joueurs.forEach(function(p, i){
+    var b = document.createElement("button");
+    b.className = "bouton-joueur" + (i === vueEleveIdx ? " selectionne" : "");
+    b.textContent = p;
+    b.addEventListener("click", function(){
+      vueEleveIdx = i;
+      construireSelecteurEleve();
+      rendreStatistiques();
+      sonClic();
+    });
+    zone.appendChild(b);
+  });
+}
+
+/* ============================================================
+   SECTION H : UTILITAIRES — IMPRESSION, CSV, RESET, AIDE
+   ============================================================ */
+document.getElementById("bouton-imprimer").addEventListener("click", function(){ window.print(); });
+document.getElementById("bouton-retour-obs").addEventListener("click", function(){ afficherPage("page2"); });
+
+/* Export CSV : une ligne par joueur + un total équipe */
+document.getElementById("bouton-csv").addEventListener("click", function(){
+  var lignes = ["Joueur;Tirs tentes;Tirs reussis;Pourcentage reussite;Rebonds offensifs;Rebonds defensifs;Passe ratee;Dribble perdu;Marcher-faute;Ballon vole"];
+  etat.equipe.joueurs.forEach(function(p, i){
+    var d = etat.donnees[i], t = totauxJoueur(d);
+    var pct = t.tentes > 0 ? Math.round(t.reussis * 100 / t.tentes) + "%" : "";
+    lignes.push([p, t.tentes, t.reussis, pct, d.rebonds.off, d.rebonds.def,
+                 d.pertes.passe, d.pertes.dribble, d.pertes.marche, d.pertes.vole].join(";"));
+  });
+  var tE = totauxEquipe();
+  var pctE = tE.tentes > 0 ? Math.round(tE.reussis * 100 / tE.tentes) + "%" : "";
+  lignes.push(["EQUIPE " + etat.equipe.nom, tE.tentes, tE.reussis, pctE, tE.off, tE.def,
+               tE.pertesDetail.passe, tE.pertesDetail.dribble, tE.pertesDetail.marche, tE.pertesDetail.vole].join(";"));
+  var blob = new Blob(["\uFEFF" + lignes.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "statistiques-" + etat.equipe.nom.replace(/[^a-z0-9\-_ ]/gi, "").trim() + ".csv";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+  montrerToast("💾 Statistiques exportées en CSV !");
+});
+
+/* Nouvelle observation : remise à zéro des statistiques après confirmation */
+document.getElementById("bouton-reset").addEventListener("click", function(){
+  var ok = confirm("Tu vas remettre toutes les statistiques à zéro.\nTon équipe et tes prénoms seront conservés.\n\nEs-tu sûr(e) ?");
+  if(!ok) return;
+  etat.donnees = etat.equipe.joueurs.map(function(){ return joueurVide(); });
+  historique = [];
+  serieReussite = 0;
+  sauvegarder();
+  montrerToast("🔄 Statistiques remises à zéro. Nouveau match, nouvelle chance !");
+  afficherPage("page2");
+});
+
+/* Info-bulles « ? » */
+function brancherAide(idBouton, idTexte){
+  var b = document.getElementById(idBouton), t = document.getElementById(idTexte);
+  b.addEventListener("click", function(){
+    var visible = t.classList.toggle("visible");
+    b.setAttribute("aria-expanded", visible ? "true" : "false");
+  });
+}
+
+/* ============================================================
+   SECTION I : DÉMARRAGE
+   ============================================================ */
+function demarrer(){
+  construirePage1();
+  if(charger()){
+    /* Équipe déjà créée : on restaure la session directement sur la page 2 */
+    appliquerTheme();
+    remplirBandeaux();
+    preparerPage2();
+    afficherPage("page2");
+    montrerToast("👋 Content de te revoir, coach ! Tes données sont bien là.");
+  }
+}
+demarrer();
+</script>
+</body>
+</html>
